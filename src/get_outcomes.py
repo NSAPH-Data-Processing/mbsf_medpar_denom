@@ -89,7 +89,7 @@ if __name__ == "__main__":
                         type=int
                        )
     parser.add_argument("--icd_yml",
-                        default = "./data/input/icd_codes/yun_yara_codes.yml"
+                        default = "./conf/icd_codes/yun_yara_codes.yml"
                         )
     parser.add_argument("--medpar_denom_prefix", 
                         default = "./data/output/mbsf_medpar_outcomes_denom/medpar_outcomes_denom"
