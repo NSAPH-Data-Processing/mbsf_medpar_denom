@@ -73,7 +73,7 @@ if __name__ == "__main__":
                         choices=["parquet", "feather", "csv"]
                        )           
     parser.add_argument("--output_prefix", 
-                    default = "./data/output/mbsf_medpar_outcomes_denom/mbsf_medpar_denom"
+                    default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
                    )
     args = parser.parse_args()
     
