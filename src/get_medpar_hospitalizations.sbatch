@@ -6,4 +6,4 @@
 #SBATCH -t 0-00:30 # time (D-HH:MM)
 #SBATCH --array=2000-2018
 
-python src/get_medpar_outcomes_denom.py --year $SLURM_ARRAY_TASK_ID
+python src/get_medpar_hospitalizations.py --year $SLURM_ARRAY_TASK_ID
