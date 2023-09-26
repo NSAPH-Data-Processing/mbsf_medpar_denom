@@ -1,7 +1,9 @@
 # mbsf_medpar_denom
 Code to filter the Medicare denominator population and Medpar hospitalizations for the elderly population in the US, limited to beneficiaries with inpatient hospitalizations. 
 
-The denominator population comprises beneficiary-level data from the CMS/Resdac Master Beneficiary Summary File (MBSF). The denominator population is limited to FFS patients for which hospitalizations are registered in the Medicare Provider Analysis and Review (MEDPAR) file. 
+The denominator population comprises beneficiary-level data from the CMS/Resdac Master Beneficiary Summary File (MBSF). The denominator population is limited to FFS patients for which hospitalizations are registered in the Medicare Provider Analysis and Review (MEDPAR) file. The inpatient hospitalizations are filtered for beneficiaries in the mbsf_medpar_denom file, that is US elder under standard Medicare fee-for-service insurance
+CMS has inpatient hospitalization data for standard Medicare fee-for-service insurance, but doesn't have claim records for Health Maintenance Organization (HMO) plans.![image](https://github.com/NSAPH-Data-Processing/mbsf_medpar_denom/assets/19597716/017781bc-f601-4892-acc7-3d42d138243d)
+
 
 Raw MBSF and MEDPAR data is previously cleaned and harmonized using the data pipelines in [Dorieh](https://github.com/NSAPH-Data-Platform) (Data for Observational Research in Environmental Health); specifically, the [Medicare data ingestion and processing pipeline](https://nsaph-data-platform.github.io/nsaph-platform-docs/common/cms/doc/pipeline/medicare.html)
 
