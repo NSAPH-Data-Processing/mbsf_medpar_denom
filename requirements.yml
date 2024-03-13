@@ -1,4 +1,4 @@
-name: mbsf_medpar_outcomes_denom_env
+name: mbsf_medpar_denom_env
 channels:
   - defaults
   - conda-forge

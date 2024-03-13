@@ -1,4 +1,3 @@
-import pandas as pd
 import argparse
 import duckdb
 
@@ -18,7 +17,9 @@ def get_medpar_outcomes_denom_query(adm_prefix, mbsf_denom_prefix, year):
             adm.drg_price_amt,
             adm.drg_outlier_pmt_amt,
             adm.pass_thru_amt,
-            adm.mdcr_pmt_amt
+            adm.mdcr_pmt_amt,
+            adm.dschrg_dstntn_cd,
+            adm.src_admsn_cd
         FROM 
             '{adm_prefix}_{year}.parquet' as adm
         INNER JOIN 
@@ -64,10 +65,10 @@ if __name__ == "__main__":
                         type=int
                        )
     parser.add_argument("--mbsf_denom_prefix", 
-                        default = "./data/output/mbsf_medpar_outcomes_denom/mbsf_medpar_denom"
+                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
                        )
     parser.add_argument("--adm_prefix", 
-                        default = "./data/input/dw_medicare_bouzinier/adm"
+                        default = "./data/input/dw_dorieh_medicare/adm"
                        )
     parser.add_argument("--output_format", 
                         default = "parquet", 
