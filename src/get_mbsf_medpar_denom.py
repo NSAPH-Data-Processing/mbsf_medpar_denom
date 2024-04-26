@@ -1,4 +1,3 @@
-import pandas as pd
 import argparse
 import duckdb
 
@@ -12,8 +11,11 @@ def get_mbsf_medpar_denom_query(mbsf_prefix, year):
             state,
             zip,
             zcta,
-            yob,
+            county,
+            dob,
+            dod,
             age_dob,
+            yob,
             yod,
             sex,
             race,
