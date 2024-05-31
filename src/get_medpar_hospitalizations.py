@@ -21,10 +21,10 @@ def get_medpar_outcomes_denom_query(adm_prefix, mbsf_denom_prefix, year):
             adm.drg_outlier_pmt_amt,
             adm.pass_thru_amt,
             adm.mdcr_pmt_amt,
-            adm.bene_ddctbl_amt,
+            adm.bene_blood_ddctbl_amt,
             adm.bene_prmry_pyr_amt,
             adm.bene_ip_ddctbl_amt,
-            adm.bene_pta_coinsrnc_amt     
+            adm.bene_pta_coinsrnc_amt            
         FROM 
             '{adm_prefix}_{year}.parquet' as adm
         INNER JOIN 
