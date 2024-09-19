@@ -1,0 +1,129 @@
+import duckdb 
+import argparse
+import logging 
+
+
+LOGGER = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+
+def get_strat_counts_query(denom_prefix, year, hosp_prefix):
+    """
+    SQL query to generate stratified zcta-level enrollment counts, 
+    mortality counts and hospitalization counts (all-cause)
+    for a given year by bringing together ffs-denominator and hospitalization data.
+
+    query : str
+        A SQL query that aggregates the following:
+        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`, `county`, 
+          `state`, `age_grp`, `sex`, `race`, and `dual`.
+        - Sum of deceased beneficiaries (`n_dead`) for the specified year.
+        - Sum of all-cause hospitalizations (`all_cause_hosp`) using the hospitalization data for the specified year.
+        
+        The query groups the data by `year`, `zcta`, `county`, `state`, `age_grp`, `sex`, `race`, 
+        and `dual` to provide the total enrollment counts and hospitalizations.
+    """
+    ## Preparing query----
+    query = f"""
+        WITH denom AS (
+            SELECT 
+                bene_id,
+                year,
+                zcta,
+                county,
+                state,
+                CASE 
+                    WHEN yod == {year} THEN 1 
+                    ELSE 0 
+                END AS dead,
+                CASE 
+                    WHEN age_dob >= 65 AND age_dob <= 75 THEN '[65,75]'
+                    WHEN age_dob >= 76 AND age_dob <= 85 THEN '[76,85]'
+                    WHEN age_dob >= 86 AND age_dob <= 95 THEN '[86,95]'
+                    WHEN age_dob >= 96 AND age_dob <= 100 THEN '[96,100]'
+                ELSE NULL
+                END AS age_grp,
+                sex,
+                race,
+                --race_rti,
+                dual
+            FROM '{denom_prefix}_{year}.parquet'
+            ),
+            hospitalization AS (
+                SELECT 
+                    bene_id,
+                    year,
+                    count(bene_id) AS all_cause_hosp
+                FROM '{hosp_prefix}_{year}.parquet'
+                GROUP BY 
+                    bene_id, 
+                    year
+            )
+            SELECT
+                d.year,
+                d.zcta,
+                d.county,
+                d.state,
+                d.age_grp,
+                d.sex,
+                d.race,
+                d.dual,
+                COUNT(d.bene_id) as n_bene,
+                SUM(d.dead) AS n_dead,
+                SUM(h.all_cause_hosp) AS all_cause_hosp
+            FROM denom d
+            LEFT JOIN hospitalization h 
+            ON d.bene_id = h.bene_id AND d.year = h.year
+            GROUP BY 
+                d.year,
+                d.zcta,
+                d.county,
+                d.state,
+                d.age_grp,
+                d.sex,
+                d.race,
+                d.dual
+    """
+    return query 
+
+def main(args) :
+
+    conn = duckdb.connect()
+
+    LOGGER.info("## Preparing counts ----")
+    query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix)
+    df = conn.execute(query).fetchdf()
+    LOGGER.info(f"counts shape : {df.shape}")
+    LOGGER.info(f"counts head : {df.head()}")
+
+    LOGGER.info('## Writing counts denom ----')
+    df = df.set_index(['zcta'])
+    output_file = f"{args.output_prefix}_{args.year}.parquet"
+    df.to_parquet(output_file)
+
+    LOGGER.info(f"## Output file written to {output_file}")
+
+    conn.close()
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--year",
+                        default = 2015,
+                        type = int
+                        )
+    parser.add_argument("--denom_prefix",
+                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        )
+    parser.add_argument("--hosp_prefix",
+                        default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations")
+    parser.add_argument("--output_prefix",
+                        default = "./data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
+                        )
+    args = parser.parse_args()
+
+    main(args)
+
+
+
