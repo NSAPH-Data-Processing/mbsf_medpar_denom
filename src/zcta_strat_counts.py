@@ -12,7 +12,7 @@ logging.basicConfig(
 def get_strat_counts_query(denom_prefix, year, hosp_prefix):
     """
     SQL query to generate stratified zcta-level enrollment counts, 
-    mortality counts and hospitalization counts (all-cause)
+    mortality counts and hospitalization counts
     for a given year by bringing together ffs-denominator and hospitalization data.
 
     query : str
@@ -20,7 +20,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
         - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`, `county`, 
           `state`, `age_grp`, `sex`, `race`, and `dual`.
         - Sum of deceased beneficiaries (`n_dead`) for the specified year.
-        - Sum of all-cause hospitalizations (`all_cause_hosp`) using the hospitalization data for the specified year.
+        - Sum of hospitalizations (`n_hosp`) using the hospitalization data for the specified year.
         
         The query groups the data by `year`, `zcta`, `county`, `state`, `age_grp`, `sex`, `race`, 
         and `dual` to provide the total enrollment counts and hospitalizations.
@@ -31,8 +31,6 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
             SELECT 
                 bene_id,
                 year,
-                zcta,
-                county,
                 state,
                 CASE 
                     WHEN yod == {year} THEN 1 
@@ -55,7 +53,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
                 SELECT 
                     bene_id,
                     year,
-                    count(bene_id) AS all_cause_hosp
+                    count(bene_id) AS n_hosp
                 FROM '{hosp_prefix}_{year}.parquet'
                 GROUP BY 
                     bene_id, 
@@ -64,23 +62,19 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
             SELECT
                 d.year,
                 d.zcta,
-                d.county,
-                d.state,
                 d.age_grp,
                 d.sex,
                 d.race,
                 d.dual,
                 COUNT(d.bene_id) as n_bene,
                 SUM(d.dead) AS n_dead,
-                SUM(h.all_cause_hosp) AS all_cause_hosp
+                SUM(h.n_hosp) AS n_hosp
             FROM denom d
             LEFT JOIN hospitalization h 
             ON d.bene_id = h.bene_id AND d.year = h.year
             GROUP BY 
                 d.year,
                 d.zcta,
-                d.county,
-                d.state,
                 d.age_grp,
                 d.sex,
                 d.race,
@@ -99,9 +93,10 @@ def main(args) :
     LOGGER.info(f"counts head : {df.head()}")
 
     LOGGER.info('## Writing counts denom ----')
-    df = df.set_index(['zcta'])
+    df = df.set_index(['year', 'county'])
+    df = df.reset_index()
     output_file = f"{args.output_prefix}_{args.year}.parquet"
-    df.to_parquet(output_file)
+    df.to_parquet(output_file, engine='pyarrow', index=False)
 
     LOGGER.info(f"## Output file written to {output_file}")
 

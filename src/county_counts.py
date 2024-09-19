@@ -11,17 +11,18 @@ logging.basicConfig(
 
 def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_prefix):
     """
-    SQL query to generate stratified zcta-level enrollment counts, 
-    mortality counts and hospitalization counts (all-cause)
+    SQL query to generate county-level enrollment counts, 
+    mortality counts and hospitalization counts
     for a given year by bringing together ffs-denominator and hospitalization data.
 
     query : str
         A SQL query that aggregates the following:
         - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `county`, and
           `state`.
-        - Sum of hospitalizations (`hosp`) using the hospitalization data for the specified year.
+        - Sum of deceased beneficiaries (`n_dead`) for the specified year.
+        - Sum of hospitalizations (`n_hosp`) using the hospitalization data for the specified year.
         
-        The query groups the data by `year`,`county`,  and `state` to provide the total enrollment counts and hospitalizations.
+        The query groups the data by `year` and `county` to provide the total enrollment, mortality and hospitalization counts.
     """
     ## Preparing query----
     query = f"""
@@ -40,6 +41,10 @@ def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_pr
                 d.bene_id,
                 d.year,
                 d.zip,
+                CASE 
+                    WHEN yod == {year} THEN 1 
+                    ELSE 0 
+                END AS dead,
                 h.n_hosp
             FROM '{denom_prefix}_{year}.parquet' d
             LEFT JOIN per_bene_hosp h
@@ -50,6 +55,7 @@ def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_pr
                 d.year,
                 d.zip,
                 COUNT(d.bene_id) AS n_bene,
+                SUM(d.dead) AS n_dead,
                 SUM(d.n_hosp) AS n_hosp
             FROM denom d
             GROUP BY 
@@ -62,6 +68,7 @@ def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_pr
                 z.zip,
                 zc.county,
                 z.n_bene * zc.tot_ratio AS n_bene,
+                z.n_dead * zc.tot_ratio AS n_dead,
                 z.n_hosp * zc.tot_ratio AS n_hosp
             FROM zip_counts z
             INNER JOIN '{zip2county_xwalk_prefix}' zc
