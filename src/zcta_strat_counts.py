@@ -119,7 +119,7 @@ if __name__ == "__main__":
     parser.add_argument("--hosp_prefix",
                         default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations")
     parser.add_argument("--output_prefix",
-                        default = "./data/output/mbsf_medpar_denom/zcta_yearly/counts"
+                        default = "./data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
                         )
     args = parser.parse_args()
 
