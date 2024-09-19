@@ -83,6 +83,7 @@ def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_pr
             year,
             county,
             ROUND(SUM(n_bene), 0) AS n_bene,
+            ROUND(SUM(n_dead), 0) AS n_dead,
             ROUND(SUM(n_hosp), 0) AS n_hosp
         FROM county_counts
         GROUP BY year, county
