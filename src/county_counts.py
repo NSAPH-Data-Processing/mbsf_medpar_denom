@@ -1,4 +1,5 @@
 import duckdb 
+import pandas as pd
 import argparse
 import logging 
 
@@ -9,7 +10,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_prefix):
+def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_csv):
     """
     SQL query to generate county-level enrollment counts, 
     mortality counts and hospitalization counts
@@ -24,8 +25,14 @@ def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_pr
         
         The query groups the data by `year` and `county` to provide the total enrollment, mortality and hospitalization counts.
     """
+    ## Read zip2county_xwalk
+    zip2county_xwalk = pd.read_csv(
+        zip2county_xwalk_csv, 
+        dtype = {'zip': str, 'county': str}
+    )
+
     ## Preparing query----
-    query = f"""
+    with_clause_query = f"""
         WITH per_bene_hosp AS (
             SELECT 
                 bene_id,
@@ -61,42 +68,84 @@ def get_county_counts_query(denom_prefix, year, hosp_prefix, zip2county_xwalk_pr
             GROUP BY 
                 d.year,
                 d.zip
-        ),
-        county_counts AS (
-            SELECT
-                z.year,
-                z.zip,
-                zc.county,
-                z.n_bene * zc.tot_ratio AS n_bene,
-                z.n_dead * zc.tot_ratio AS n_dead,
-                z.n_hosp * zc.tot_ratio AS n_hosp
-            FROM zip_counts z
-            INNER JOIN '{zip2county_xwalk_prefix}' zc
-            ON 
-                z.zip = zc.zip AND
-                z.year = zc.year
-            ORDER BY
-                z.year,
-                z.zip
         )
-        SELECT 
-            year,
-            county,
-            ROUND(SUM(n_bene), 0) AS n_bene,
-            ROUND(SUM(n_dead), 0) AS n_dead,
-            ROUND(SUM(n_hosp), 0) AS n_hosp
-        FROM county_counts
-        GROUP BY year, county
     """
-    return query 
+
+    if year >= 2010:
+
+        query = f"""
+            {with_clause_query}
+            ,
+            county_counts AS (
+                SELECT
+                    z.year,
+                    z.zip,
+                    zc.county,
+                    z.n_bene * zc.tot_ratio AS n_bene,
+                    z.n_dead * zc.tot_ratio AS n_dead,
+                    z.n_hosp * zc.tot_ratio AS n_hosp
+                FROM zip_counts z
+                INNER JOIN zip2county_xwalk zc
+                ON 
+                    z.zip = zc.zip AND
+                    z.year = zc.year
+                ORDER BY
+                    z.year,
+                    z.zip
+            )
+            SELECT 
+                year,
+                county,
+                ROUND(SUM(n_bene), 0) AS n_bene,
+                ROUND(SUM(n_dead), 0) AS n_dead,
+                ROUND(SUM(n_hosp), 0) AS n_hosp
+            FROM county_counts
+            GROUP BY year, county
+        """
+
+    elif year < 2010:
+        zip2county_xwalk_2010 = zip2county_xwalk[zip2county_xwalk['year'] == 2010]
+
+        query = f"""
+            {with_clause_query}
+            ,
+            county_counts AS (
+                SELECT
+                    z.year,
+                    z.zip,
+                    zc.county,
+                    z.n_bene * zc.tot_ratio AS n_bene,
+                    z.n_dead * zc.tot_ratio AS n_dead,
+                    z.n_hosp * zc.tot_ratio AS n_hosp
+                FROM zip_counts z
+                INNER JOIN zip2county_xwalk_2010 zc
+                ON 
+                    z.zip = zc.zip
+                ORDER BY
+                    z.year,
+                    z.zip
+            )
+            SELECT 
+                year,
+                county,
+                ROUND(SUM(n_bene), 0) AS n_bene,
+                ROUND(SUM(n_dead), 0) AS n_dead,
+                ROUND(SUM(n_hosp), 0) AS n_hosp
+            FROM county_counts
+            GROUP BY year, county
+        """
+        
+    LOGGER.info("query : \n" + query)
+    df = conn.execute(query).fetchdf()
+
+    return df 
 
 def main(args) :
 
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    query = get_county_counts_query(args.denom_prefix, args.year, args.hosp_prefix, args.zip2county_xwalk_prefix)
-    df = conn.execute(query).fetchdf()
+    df = get_county_counts(conn, args.denom_prefix, args.year, args.hosp_prefix, args.zip2county_xwalk_csv)
     LOGGER.info(f"counts shape : {df.shape}")
     LOGGER.info(f"counts head : {df.head()}")
 
@@ -113,7 +162,7 @@ def main(args) :
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--year",
-                        default = 2016,
+                        default = 2006,
                         type = int
                         )
     parser.add_argument("--denom_prefix",
@@ -125,7 +174,7 @@ if __name__ == "__main__":
     parser.add_argument("--output_prefix",
                         default = "./data/output/mbsf_medpar_denom/county_yearly/counts"
                         )
-    parser.add_argument("--zip2county_xwalk_prefix",
+    parser.add_argument("--zip2county_xwalk_csv",
                         default = "./data/input/zip2county_master_xwalk/zip2county_master_xwalk_2010_2023_tot_ratio_one2few.csv"
                         )
     args = parser.parse_args()
