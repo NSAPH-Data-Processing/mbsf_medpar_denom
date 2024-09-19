@@ -9,22 +9,21 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_counts_query(denom_prefix, year, hosp_prefix):
+def get_strat_counts_query(denom_prefix, year, hosp_prefix):
     """
-    Generates a SQL query to generate counts for covars and all-cause hospitalizations 
-    for a given year by joining denom file with hospitalization data.
+    SQL query to generate stratified zcta-level enrollment counts, 
+    mortality counts and hospitalization counts (all-cause)
+    for a given year by bringing together ffs-denominator and hospitalization data.
 
     query : str
         A SQL query that aggregates the following:
-        - Counts of unique beneficiaries (`n_bene`) by `year`, `zcta`, `county`, 
+        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`, `county`, 
           `state`, `age_grp`, `sex`, `race`, and `dual`.
         - Sum of deceased beneficiaries (`n_dead`) for the specified year.
-        - Sum of all-cause hospitalizations (`all_cause_hosp`),using the
-        hospitalization data and then joining (left join) with the denom data.
+        - Sum of all-cause hospitalizations (`all_cause_hosp`) using the hospitalization data for the specified year.
         
         The query groups the data by `year`, `zcta`, `county`, `state`, `age_grp`, `sex`, `race`, 
-        and `dual` to provide the total covars counts and hospitalization.
-        
+        and `dual` to provide the total enrollment counts and hospitalizations.
     """
     ## Preparing query----
     query = f"""
@@ -94,7 +93,7 @@ def main(args) :
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    query = get_counts_query(args.denom_prefix, args.year, args.hosp_prefix)
+    query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix)
     df = conn.execute(query).fetchdf()
     LOGGER.info(f"counts shape : {df.shape}")
     LOGGER.info(f"counts head : {df.head()}")
@@ -120,7 +119,7 @@ if __name__ == "__main__":
     parser.add_argument("--hosp_prefix",
                         default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations")
     parser.add_argument("--output_prefix",
-                        default = "./data/output/counts"
+                        default = "./data/output/mbsf_medpar_denom/zcta_yearly/counts"
                         )
     args = parser.parse_args()
 
