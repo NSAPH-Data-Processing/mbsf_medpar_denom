@@ -17,8 +17,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
 
     query : str
         A SQL query that aggregates the following:
-        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`
-          `state`, `age_grp`, `sex`, `race`, and `dual`.
+        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`, `age_grp`, `sex`, `race`, and `dual`.
         - Sum of deceased beneficiaries (`n_dead`) for the specified year.
         - Sum of hospitalizations (`n_hosp`) using the hospitalization data for the specified year.
         
