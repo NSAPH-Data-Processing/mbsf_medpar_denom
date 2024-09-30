@@ -49,8 +49,8 @@ def get_zcta_yearly_counts(denom_prefix, hosp_prefix, year):
             COUNT(d.bene_id) AS n_bene,
             SUM(d.dead) AS n_dead,
             SUM(d.dead) / COUNT(d.bene_id) AS death_rate,
-            SUM(h.n_hosp) AS n_hosp,
-            SUM(h.n_hosp) / COUNT(d.bene_id) AS hosp_rate
+            COALESCE(SUM(h.n_hosp),0) AS n_hosp,
+            COALESCE(SUM(h.n_hosp),0) / COUNT(d.bene_id) AS hosp_rate
             FROM denom d
             LEFT JOIN hosp h
             ON 
