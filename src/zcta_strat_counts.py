@@ -67,7 +67,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
                 d.dual,
                 COUNT(d.bene_id) as n_bene,
                 SUM(d.dead) AS n_dead,
-                SUM(h.n_hosp) AS n_hosp
+                COALESCE(SUM(h.n_hosp),0) AS n_hosp
             FROM denom d
             LEFT JOIN hospitalization h 
             ON d.bene_id = h.bene_id AND d.year = h.year
