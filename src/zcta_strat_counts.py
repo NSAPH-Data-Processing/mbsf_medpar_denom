@@ -31,6 +31,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
                 bene_id,
                 year,
                 zcta,
+                state,
                 CASE 
                     WHEN yod == {year} THEN 1 
                     ELSE 0 
@@ -61,6 +62,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
             SELECT
                 d.year,
                 d.zcta,
+                d.state,
                 d.age_grp,
                 d.sex,
                 d.race,
@@ -74,6 +76,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
             GROUP BY 
                 d.year,
                 d.zcta,
+                d.state,
                 d.age_grp,
                 d.sex,
                 d.race,
