@@ -60,7 +60,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                     year
             ),
             unique_zcta AS (
-                SELECT 
+                SELECT
                     zcta,
                     census_edition
                 FROM '{unique_zcta_prefix}.parquet'
@@ -68,14 +68,14 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                 )
             SELECT
                 u.zcta,
-                d.year,
+                COALESCE(CAST(d.year AS int),{year}) AS year,
                 d.state,
                 d.age_grp,
-                d.sex,
-                d.race,
-                d.dual,
-                COUNT(d.bene_id) as n_bene,
-                SUM(d.dead) AS n_dead,
+                COALESCE(CAST(d.sex AS int),0) AS sex,
+                COALESCE(CAST(d.race AS int),0) AS race,
+                COALESCE(d.dual,0) AS dual,
+                COUNT(d.bene_id) AS n_bene,
+                COALESCE(SUM(d.dead),0) AS n_dead,
                 COALESCE(SUM(h.n_hosp),0) AS n_hosp
             FROM unique_zcta u
             LEFT JOIN denom d
