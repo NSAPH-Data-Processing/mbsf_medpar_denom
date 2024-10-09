@@ -99,15 +99,24 @@ def main(args) :
 
     LOGGER.info("## Preparing counts ----")
     query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix, args.unique_zcta_prefix)
-    df = conn.execute(query).fetchdf()
-    LOGGER.info(f"counts shape : {df.shape}")
-    LOGGER.info(f"counts head : {df.head()}")
 
-    LOGGER.info('## Writing counts denom ----')
-    df = df.set_index(['year', 'zcta'])
-    df = df.reset_index()
+    conn.execute(f"""
+        CREATE TABLE zcta_strat_counts AS
+        {query}
+    """)
+    zcta_strat_counts = conn.table("zcta_strat_counts")
+
+    LOGGER.info(f"""
+        zcta_strat_counts rows: 
+        {zcta_strat_counts.count("*").fetchone()}
+    """)
+    LOGGER.info(f"""
+        zcta_strat_counts head: {zcta_strat_counts.limit(5).fetchdf()}
+    """)
+
+    LOGGER.info("## Writing output ----")
     output_file = f"{args.output_prefix}_{args.year}.parquet"
-    df.to_parquet(output_file, engine='pyarrow', index=False)
+    zcta_strat_counts.write_parquet(output_file)
 
     LOGGER.info(f"## Output file written to {output_file}")
 
