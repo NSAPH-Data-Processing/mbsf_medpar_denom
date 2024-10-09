@@ -9,7 +9,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_strat_counts_query(denom_prefix, year, hosp_prefix):
+def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
     """
     SQL query to generate stratified zcta-level enrollment counts, 
     mortality counts and hospitalization counts
@@ -58,10 +58,17 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
                 GROUP BY 
                     bene_id, 
                     year
-            )
+            ),
+            unique_zcta AS (
+                SELECT 
+                    zcta,
+                    census_edition
+                FROM '{unique_zcta_prefix}.parquet'
+                WHERE census_edition = 'ZCTA5CE20'
+                )
             SELECT
+                u.zcta,
                 d.year,
-                d.zcta,
                 d.state,
                 d.age_grp,
                 d.sex,
@@ -70,12 +77,14 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
                 COUNT(d.bene_id) as n_bene,
                 SUM(d.dead) AS n_dead,
                 COALESCE(SUM(h.n_hosp),0) AS n_hosp
-            FROM denom d
+            FROM unique_zcta u
+            LEFT JOIN denom d
+            ON u.zcta = d.zcta
             LEFT JOIN hospitalization h 
             ON d.bene_id = h.bene_id AND d.year = h.year
             GROUP BY 
                 d.year,
-                d.zcta,
+                u.zcta,
                 d.state,
                 d.age_grp,
                 d.sex,
@@ -89,7 +98,7 @@ def main(args) :
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix)
+    query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix, args.unique_zcta_prefix)
     df = conn.execute(query).fetchdf()
     LOGGER.info(f"counts shape : {df.shape}")
     LOGGER.info(f"counts head : {df.head()}")
@@ -115,6 +124,9 @@ if __name__ == "__main__":
                         )
     parser.add_argument("--hosp_prefix",
                         default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations")
+    parser.add_argument("--unique_zcta_prefix",
+                        default="./data/input/xwalk/unique_zcta"
+                        )
     parser.add_argument("--output_prefix",
                         default = "./data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
                         )
