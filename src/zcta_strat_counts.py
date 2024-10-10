@@ -17,11 +17,11 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
 
     query : str
         A SQL query that aggregates the following:
-        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`, `state`, `age_grp`, `sex`, `race`, and `dual`.
+        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `zcta`, `age_grp`, `sex`, `race`, and `dual`.
         - Sum of deceased beneficiaries (`n_dead`) for the specified year.
         - Sum of hospitalizations (`n_hosp`) using the hospitalization data for the specified year.
         
-        The query groups the data by `year`, `zcta`, `state`, `age_grp`, `sex`, `race`, 
+        The query groups the data by `year`, `zcta`, `age_grp`, `sex`, `race`, 
         and `dual` to provide the total enrollment counts and hospitalizations.
     """
     ## Preparing query----
@@ -31,7 +31,6 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                 bene_id,
                 year,
                 zcta,
-                state,
                 CASE 
                     WHEN yod == {year} THEN 1 
                     ELSE 0 
@@ -69,7 +68,6 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
             SELECT
                 u.zcta,
                 COALESCE(CAST(d.year AS int),{year}) AS year,
-                d.state,
                 d.age_grp,
                 COALESCE(CAST(d.sex AS int),0) AS sex,
                 COALESCE(CAST(d.race AS int),0) AS race,
@@ -85,7 +83,6 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
             GROUP BY 
                 d.year,
                 u.zcta,
-                d.state,
                 d.age_grp,
                 d.sex,
                 d.race,
