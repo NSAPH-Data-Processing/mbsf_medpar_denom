@@ -48,16 +48,8 @@ def main(args):
     print(df.head())
    
     print("## Writing denom ----")
-    df = df.set_index(['bene_id'])
-
-    output_file = f"{args.output_prefix}_{args.year}.{args.output_format}"
-    if args.output_format == "parquet":
-        df.to_parquet(output_file)
-    elif args.output_format == "feather":
-        df.to_feather(output_file)
-    elif args.output_format == "csv":
-        df.to_csv(output_file)
-
+    output_file = f"{args.output_prefix}_{args.year}.parquet"
+    df.to_parquet(output_file, engine="pyarrow", index=False)
     print(f"## Output file written to {output_file}")
     
     #close connection
@@ -70,17 +62,13 @@ if __name__ == "__main__":
                         type=int
                        )
     parser.add_argument("--mbsf_denom_prefix", 
-                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        default = "data/output/mbsf_medpar_denom/denom"
                        )
     parser.add_argument("--adm_prefix", 
-                        default = "./data/input/dw_dorieh_medicare/adm"
-                       )
-    parser.add_argument("--output_format", 
-                        default = "parquet", 
-                        choices=["parquet", "feather", "csv"]
-                       )           
+                        default = "data/input/dw_dorieh_medicare/adm"
+                       )         
     parser.add_argument("--output_prefix", 
-                    default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations"
+                    default = "data/intermediate/.mbsf_medpar_denom_intermediate/inpatient"
                    )
     args = parser.parse_args()
     
