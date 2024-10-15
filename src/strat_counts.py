@@ -9,7 +9,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_strat_counts_query(denom_prefix, year, hosp_prefix):
+def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
     """
     SQL query to generate stratified zcta-level enrollment counts, 
     mortality counts and hospitalization counts
@@ -57,23 +57,32 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix):
                 GROUP BY 
                     bene_id, 
                     year
-            )
+            ),
+            unique_zcta AS (
+                SELECT
+                    zcta,
+                    census_edition
+                FROM '{unique_zcta_prefix}.parquet'
+                WHERE year = {year}
+                )
             SELECT
-                d.year,
-                d.zcta,
+                u.zcta,
+                COALESCE(CAST(d.year AS int),{year}) AS year,
                 d.age_grp,
-                d.sex,
-                d.race,
-                d.dual,
-                COUNT(d.bene_id) as n_bene,
-                SUM(d.dead) AS n_dead,
+                COALESCE(CAST(d.sex AS int),0) AS sex,
+                COALESCE(CAST(d.race AS int),0) AS race,
+                COALESCE(d.dual,0) AS dual,
+                COUNT(d.bene_id) AS n_bene,
+                COALESCE(SUM(d.dead),0) AS n_dead,
                 COALESCE(SUM(h.n_hosp),0) AS n_hosp
-            FROM denom d
+            FROM unique_zcta u
+            LEFT JOIN denom d
+            ON u.zcta = d.zcta
             LEFT JOIN hospitalization h 
             ON d.bene_id = h.bene_id AND d.year = h.year
             GROUP BY 
                 d.year,
-                d.zcta,
+                u.zcta,
                 d.age_grp,
                 d.sex,
                 d.race,
@@ -86,16 +95,25 @@ def main(args) :
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix)
-    df = conn.execute(query).fetchdf()
-    LOGGER.info(f"counts shape : {df.shape}")
-    LOGGER.info(f"counts head : {df.head()}")
+    query = get_strat_counts_query(args.denom_prefix, args.year, args.hosp_prefix, args.unique_zcta_prefix)
 
-    LOGGER.info('## Writing counts denom ----')
-    df = df.set_index(['year', 'zcta'])
-    df = df.reset_index()
+    conn.execute(f"""
+        CREATE TABLE zcta_strat_counts AS
+        {query}
+    """)
+    zcta_strat_counts = conn.table("zcta_strat_counts")
+
+    LOGGER.info(f"""
+        zcta_strat_counts rows: 
+        {zcta_strat_counts.count("*").fetchone()}
+    """)
+    LOGGER.info(f"""
+        zcta_strat_counts head: {zcta_strat_counts.limit(5).fetchdf()}
+    """)
+
+    LOGGER.info("## Writing output ----")
     output_file = f"{args.output_prefix}_{args.year}.parquet"
-    df.to_parquet(output_file, engine='pyarrow', index=False)
+    zcta_strat_counts.write_parquet(output_file)
 
     LOGGER.info(f"## Output file written to {output_file}")
 
@@ -104,16 +122,19 @@ def main(args) :
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--year",
-                        default = 2015,
+                        default = 2010,
                         type = int
                         )
     parser.add_argument("--denom_prefix",
-                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        default = "data/output/mbsf_medpar_denom/denom"
                         )
     parser.add_argument("--hosp_prefix",
-                        default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations")
+                        default = "data/output/mbsf_medpar_denom/inpatient")
+    parser.add_argument("--unique_zcta_prefix",
+                        default="data/input/zip2zcta__uds/xwalk/unique_zcta"
+                        )
     parser.add_argument("--output_prefix",
-                        default = "./data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
+                        default = "data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
                         )
     args = parser.parse_args()
 
