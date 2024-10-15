@@ -63,7 +63,7 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                     zcta,
                     census_edition
                 FROM '{unique_zcta_prefix}.parquet'
-                WHERE census_edition = 'ZCTA5CE20'
+                WHERE year = {year}
                 )
             SELECT
                 u.zcta,
@@ -122,19 +122,19 @@ def main(args) :
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--year",
-                        default = 2015,
+                        default = 2010,
                         type = int
                         )
     parser.add_argument("--denom_prefix",
-                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        default = "data/output/mbsf_medpar_denom/denom"
                         )
     parser.add_argument("--hosp_prefix",
-                        default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations")
+                        default = "data/output/mbsf_medpar_denom/inpatient")
     parser.add_argument("--unique_zcta_prefix",
-                        default="./data/input/xwalk/unique_zcta"
+                        default="data/input/zip2zcta__uds/xwalk/unique_zcta"
                         )
     parser.add_argument("--output_prefix",
-                        default = "./data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
+                        default = "data/output/mbsf_medpar_denom/zcta_yearly/strat_counts"
                         )
     args = parser.parse_args()
 
