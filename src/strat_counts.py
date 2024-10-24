@@ -112,7 +112,18 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                     a.race,
                     a.dual
             )
-        
+            -- Step 3: Final output ensuring all strata combinations for every ZCTA and year
+            SELECT 
+                zcta,
+                year,
+                age_grp,
+                sex,
+                race,
+                dual,
+                n_bene,
+                n_dead,
+                n_hosp
+            FROM combined_data   
     """
     return query 
 
