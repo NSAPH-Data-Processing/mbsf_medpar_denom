@@ -81,28 +81,38 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                     CROSS JOIN (SELECT DISTINCT year FROM denom) AS years
                 ) s
             ),
-            SELECT
-                u.zcta,
-                COALESCE(CAST(d.year AS int),{year}) AS year,
-                d.age_grp,
-                COALESCE(CAST(d.sex AS int),0) AS sex,
-                COALESCE(CAST(d.race AS int),0) AS race,
-                COALESCE(d.dual,0) AS dual,
-                COUNT(d.bene_id) AS n_bene,
-                COALESCE(SUM(d.dead),0) AS n_dead,
-                COALESCE(SUM(h.n_hosp),0) AS n_hosp
-            FROM unique_zcta u
-            LEFT JOIN denom d
-            ON u.zcta = d.zcta
-            LEFT JOIN hospitalization h 
-            ON d.bene_id = h.bene_id AND d.year = h.year
-            GROUP BY 
-                d.year,
-                u.zcta,
-                d.age_grp,
-                d.sex,
-                d.race,
-                d.dual
+            -- Step 2: Join with denom and hospitalization data
+            combined_data AS (
+                SELECT 
+                    a.zcta,
+                    a.year,
+                    a.age_grp,
+                    a.sex,
+                    a.race,
+                    a.dual,
+                    COALESCE(COUNT(d.bene_id), 0) AS n_bene,
+                    COALESCE(SUM(d.dead), 0) AS n_dead,
+                    COALESCE(SUM(h.n_hosp), 0) AS n_hosp
+                FROM all_strata_zcta a
+                LEFT JOIN denom d
+                ON a.zcta = d.zcta 
+                AND a.year = d.year
+                AND a.age_grp = d.age_grp 
+                AND a.sex = d.sex 
+                AND a.race = d.race 
+                AND a.dual = d.dual
+                LEFT JOIN hospitalization h 
+                ON d.bene_id = h.bene_id 
+                AND d.year = h.year
+                GROUP BY 
+                    a.zcta,
+                    a.year,
+                    a.age_grp,
+                    a.sex,
+                    a.race,
+                    a.dual
+            )
+        
     """
     return query 
 
