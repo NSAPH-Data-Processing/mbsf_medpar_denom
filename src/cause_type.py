@@ -14,29 +14,43 @@ def get_cause_type_query( inpatient_prefix, year):
 
     file = f"{inpatient_prefix}_{year}.parquet"
 
-    #query to get cause_type_all for the entire array
     query_all_diag = f"""
-        SELECT bene_id, adm_id, diagnoses, year,
-           ARRAY_APPLY(diagnoses, diag -> 
-               CASE 
-                   WHEN (diag LIKE 'V%' AND {year} >= 2016) OR diag LIKE 'W%' OR diag LIKE 'X%' OR diag LIKE 'Y%' THEN 'External Cause'
-                   WHEN diag LIKE 'E%' AND {year} < 2016 THEN 'External Cause'
-                   ELSE 'Non-External Cause'
-               END
-           ) AS cause_type_all
-        FROM '{file}'
-        """
-    # Condition to only check the first diagnosis for cause_type_primary
-    condition_primary = f"(diagnoses[1] LIKE 'V%' AND {year} >= 2016) OR diagnoses[1] LIKE 'W%' OR diagnoses[1] LIKE 'X%' OR diagnoses[1] LIKE 'Y%' OR (diagnoses[1] LIKE 'E%' AND {year} < 2016)"
-    
-    # Query for primary diagnosis only
+    SELECT bene_id, adm_id, diagnoses, year, discharge_date,
+    ARRAY_APPLY(diagnoses, diag -> 
+        CASE 
+            WHEN {year} = 2015 THEN -- Year 2015 includes both ICD-9 and ICD-10 codes
+                CASE 
+                    WHEN discharge_date < '2015-10-01' AND diag BETWEEN '001' AND '799' THEN 1 -- Non-External Cause for ICD-9
+                    WHEN discharge_date >= '2015-10-01' AND diag BETWEEN 'A00' AND 'R99' THEN 1 -- Non-External Cause for ICD-10
+                    ELSE 0 -- External Cause 
+                END
+            WHEN {year} < 2015 AND diag BETWEEN '001' AND '799' THEN 1 -- Non-External Cause
+            WHEN {year} > 2015 AND diag BETWEEN 'A00' AND 'R99' THEN 1 -- Non-External Cause 
+            ELSE 0 -- External Cause
+        END
+    ) AS non_external_all
+    FROM '{file}'
+    """
     query_primary_diag = f"""
-    SELECT bene_id, adm_id, diagnoses, year,
-           diagnoses[1] AS primary_diag,
-           CASE 
-               WHEN {condition_primary} THEN 'External Cause'
-               ELSE 'Non-External Cause'
-           END AS cause_type_primary
+    SELECT 
+        bene_id, 
+        adm_id, 
+        diagnoses, 
+        year, 
+        discharge_date,
+        diagnoses[1] AS primary_diag,
+        
+        CASE 
+            WHEN {year} = 2015 THEN
+                CASE 
+                    WHEN discharge_date < '2015-10-01' AND primary_diag BETWEEN '001' AND '799' THEN 1 -- Non-External Cause for ICD-9
+                    WHEN discharge_date >= '2015-10-01' AND primary_diag BETWEEN 'A00' AND 'R99' THEN 1 -- Non-External Cause for ICD-10
+                    ELSE 0 -- External Cause 
+                END
+            WHEN {year} < 2015 AND primary_diag BETWEEN '001' AND '799' THEN 1 -- Non-External Cause
+            WHEN {year} > 2015 AND primary_diag BETWEEN 'A00' AND 'R99' THEN 1 -- Non-External Cause
+            ELSE 0 --  External Cause
+        END AS non_external_primary
     FROM '{file}'
     """
 
@@ -45,7 +59,6 @@ def get_cause_type_query( inpatient_prefix, year):
 
 def main(args):
     conn = duckdb.connect()
-    outcome_df_list = []
 
     LOGGER.info(f"Running queries for year {args.year}...")
 
@@ -59,7 +72,7 @@ def main(args):
     outcome_df_primary = conn.execute(query_primary).fetchdf()
 
     # Merging both cause_type_primary and cause_type_all
-    outcome_df = outcome_df_all.merge(outcome_df_primary[['bene_id', 'adm_id', 'primary_diag', 'cause_type_primary']], on=['bene_id', 'adm_id'], how='left')
+    outcome_df = outcome_df_all.merge(outcome_df_primary[['bene_id', 'adm_id', 'primary_diag', 'non_external_primary']], on=['bene_id', 'adm_id'], how='left')
 
 
     print(outcome_df.shape)
@@ -77,7 +90,7 @@ def main(args):
         outcome_df.to_csv(output_file, index=False)
 
     LOGGER.info(f"Output file written to {output_file}")
-    
+
     # Close connection
     conn.close()
 
@@ -85,7 +98,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--year", 
-                        default=2000, 
+                        default=2010, 
                         type=int
                        )
     parser.add_argument("--inpatient_prefix", 
