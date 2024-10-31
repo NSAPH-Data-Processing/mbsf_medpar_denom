@@ -42,9 +42,9 @@ def main(args):
                 SELECT
                     a.*,
                     ai.admission_index,
-                    ct.cause_type_all,
+                    ct.non_external_all,
                     ct.primary_diag,
-                    ct.cause_type_primary
+                    ct.non_external_primary
                 FROM '{args.inpatient_prefix}_*.parquet' as a
                 JOIN admission_index AS ai
                 ON a.adm_id = ai.adm_id
