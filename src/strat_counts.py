@@ -62,24 +62,17 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
             all_strata_zcta AS (
                 SELECT 
                     u.zcta,
-                    s.year,
-                    s.age_grp,
-                    s.sex,
-                    s.race,
-                    s.dual
+                    y.year,
+                    age_grps.age_grp,
+                    sexes.sex,
+                    races.race,
+                    duals.dual
                 FROM '{unique_zcta_prefix}.parquet' u
-                CROSS JOIN (  -- Generate the cross-product of strata variables
-                    SELECT * FROM (
-                        SELECT '[65,75]' AS age_grp UNION ALL
-                        SELECT '[76,85]' UNION ALL
-                        SELECT '[86,95]' UNION ALL
-                        SELECT '[96,100]'
-                    ) AS age_grps
-                    CROSS JOIN (SELECT 0 AS sex UNION ALL SELECT 1 UNION ALL SELECT 2) AS sexes
-                    CROSS JOIN (SELECT 0 AS race UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6) AS races
-                    CROSS JOIN (SELECT 0 AS dual UNION ALL SELECT 1) AS duals
-                    CROSS JOIN (SELECT DISTINCT year FROM denom) AS years
-                ) s
+                CROSS JOIN (SELECT DISTINCT year FROM denom) y
+                CROSS JOIN (VALUES ('[65,75]'), ('[76,85]'), ('[86,95]'), ('[96,100]')) AS age_grps(age_grp)
+                CROSS JOIN (VALUES (0), (1), (2)) AS sexes(sex)
+                CROSS JOIN (VALUES (0), (1), (2), (3), (4), (5), (6)) AS races(race)
+                CROSS JOIN (VALUES (0), (1)) AS duals(dual)
             ),
             -- Step 2: Join with denom and hospitalization data
             combined_data AS (
