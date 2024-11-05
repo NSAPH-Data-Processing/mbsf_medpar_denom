@@ -58,35 +58,65 @@ def get_strat_counts_query(denom_prefix, year, hosp_prefix, unique_zcta_prefix):
                     bene_id, 
                     year
             ),
-            unique_zcta AS (
-                SELECT
-                    zcta,
-                    census_edition
-                FROM '{unique_zcta_prefix}.parquet'
-                WHERE year = {year}
-                )
-            SELECT
-                u.zcta,
-                COALESCE(CAST(d.year AS int),{year}) AS year,
-                d.age_grp,
-                COALESCE(CAST(d.sex AS int),0) AS sex,
-                COALESCE(CAST(d.race AS int),0) AS race,
-                COALESCE(d.dual,0) AS dual,
-                COUNT(d.bene_id) AS n_bene,
-                COALESCE(SUM(d.dead),0) AS n_dead,
-                COALESCE(SUM(h.n_hosp),0) AS n_hosp
-            FROM unique_zcta u
-            LEFT JOIN denom d
-            ON u.zcta = d.zcta
-            LEFT JOIN hospitalization h 
-            ON d.bene_id = h.bene_id AND d.year = h.year
-            GROUP BY 
-                d.year,
-                u.zcta,
-                d.age_grp,
-                d.sex,
-                d.race,
-                d.dual
+            -- Step 1: Create all possible strata combinations for each ZCTA and year
+            all_strata_zcta AS (
+                SELECT 
+                    u.zcta,
+                    y.year,
+                    age_grps.age_grp,
+                    sexes.sex,
+                    races.race,
+                    duals.dual
+                FROM '{unique_zcta_prefix}.parquet' u
+                CROSS JOIN (SELECT DISTINCT year FROM denom) y
+                CROSS JOIN (VALUES ('[65,75]'), ('[76,85]'), ('[86,95]'), ('[96,100]')) AS age_grps(age_grp)
+                CROSS JOIN (VALUES (0), (1), (2)) AS sexes(sex)
+                CROSS JOIN (VALUES (0), (1), (2), (3), (4), (5), (6)) AS races(race)
+                CROSS JOIN (VALUES (0), (1)) AS duals(dual)
+            ),
+            -- Step 2: Join with denom and hospitalization data
+            combined_data AS (
+                SELECT 
+                    a.zcta,
+                    a.year,
+                    a.age_grp,
+                    a.sex,
+                    a.race,
+                    a.dual,
+                    COALESCE(COUNT(d.bene_id), 0) AS n_bene,
+                    COALESCE(SUM(d.dead), 0) AS n_dead,
+                    COALESCE(SUM(h.n_hosp), 0) AS n_hosp
+                FROM all_strata_zcta a
+                LEFT JOIN denom d
+                ON a.zcta = d.zcta 
+                AND a.year = d.year
+                AND a.age_grp = d.age_grp 
+                AND a.sex = d.sex 
+                AND a.race = d.race 
+                AND a.dual = d.dual
+                LEFT JOIN hospitalization h 
+                ON d.bene_id = h.bene_id 
+                AND d.year = h.year
+                GROUP BY 
+                    a.zcta,
+                    a.year,
+                    a.age_grp,
+                    a.sex,
+                    a.race,
+                    a.dual
+            )
+            -- Step 3: Final output ensuring all strata combinations for every ZCTA and year
+            SELECT 
+                zcta,
+                year,
+                age_grp,
+                sex,
+                race,
+                dual,
+                n_bene,
+                n_dead,
+                n_hosp
+            FROM combined_data   
     """
     return query 
 
