@@ -127,10 +127,10 @@ if __name__ == "__main__":
                         default = 2010
                        )
     parser.add_argument("--denom_prefix", 
-                        default = "data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        default = "data/output/mbsf_medpar_denom/denom"
                        )
     parser.add_argument("--hosp_prefix",
-                        default = "data/output/mbsf_medpar_denom/medpar_hospitalizations"
+                        default = "data/output/mbsf_medpar_denom/inpatient"
                        )  
     parser.add_argument("--output_prefix", 
                         default = "data/output/mbsf_medpar_denom/zcta_yearly/counts"
