@@ -65,7 +65,7 @@ def get_zcta_yearly_counts(denom_prefix, hosp_prefix, year):
 def main(args):
     conn = duckdb.connect()
     
-    LOGGER.info("## Preparing coutns ----")
+    LOGGER.info("## Preparing counts ----")
     query = get_zcta_yearly_counts(args.denom_prefix, args.hosp_prefix, args.year)
 
     conn.execute(f"""
