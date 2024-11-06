@@ -82,7 +82,8 @@ def get_zcta_yearly_counts(denom_prefix, hosp_prefix, year):
             s.race_hispanic_pct,
             s.race_asian_pct,
             COALESCE(s.n_hosp, 0) AS n_hosp,
-            s.hosp_rate
+            s.hosp_rate,
+            s.death_rate
         FROM
             '{args.unique_zcta_file}' z
         FULL OUTER JOIN summary_table s ON 
