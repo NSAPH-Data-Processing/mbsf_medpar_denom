@@ -69,7 +69,7 @@ if __name__ == "__main__":
                         default = "data/intermediate/.mbsf_medpar_denom_intermediate/cause_type"
                        )   
     parser.add_argument("--output_prefix", 
-                    default = "./data/output/mbsf_medpar_denom/inpatient"
+                    default = "data/output/mbsf_medpar_denom/inpatient"
                        )
     args = parser.parse_args()
     
