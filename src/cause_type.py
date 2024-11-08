@@ -60,35 +60,49 @@ def get_cause_type_query( inpatient_prefix, year):
 def main(args):
     conn = duckdb.connect()
 
-    LOGGER.info(f"Running queries for year {args.year}...")
+    LOGGER.info("Running queries for year {args.year}...")
 
-    # Generate and run the outcome query
+    #Generate and run the outcome query
     query_all, query_primary = get_cause_type_query(args.inpatient_prefix, args.year)
 
-    LOGGER.info(f"Generated Query for cause_type_all:\n{query_all}")
-    outcome_df_all = conn.execute(query_all).fetchdf()
+    LOGGER.info(f"Generated query for cause_type_all:\n{query_all}")
+    conn.execute(f"""
+            CREATE OR REPLACE TABLE outcome_df_all AS
+            {query_all}
+    """)
 
-    LOGGER.info(f"Generated Query for cause_type_primary:\n{query_primary}")
-    outcome_df_primary = conn.execute(query_primary).fetchdf()
+    LOGGER.info(f"Generated query for cause_type_primary:\n{query_primary}")
+    conn.execute(f"""
+            CREATE OR REPLACE TABLE outcome_df_primary AS
+            {query_primary}
+    """)
 
     # Merging both cause_type_primary and cause_type_all
-    outcome_df = outcome_df_all.merge(outcome_df_primary[['bene_id', 'adm_id', 'primary_diag', 'non_external_primary']], on=['bene_id', 'adm_id'], how='left')
+    conn.execute(f"""
+            CREATE OR REPLACE TABLE outcome_df AS (
+                SELECT 
+                    a.*,
+                    p.primary_diag,
+                    p.non_external_primary
+                FROM outcome_df_all as a 
+                LEFT JOIN outcome_df_primary as p
+                ON a.bene_id = p.bene_id AND a.adm_id = p.adm_id
+    )""")
 
+    LOGGER.info(f"outcome_df nrows: {conn.execute('SELECT COUNT(*) FROM outcome_df').fetchdf()}")
+    LOGGER.info(f"outcome_df head: {conn.execute('SELECT * FROM outcome_df_all LIMIT 10').fetchdf()}")
 
-    print(outcome_df.shape)
-    print(outcome_df.head())
-
-    print('##writing outcomes----')
+    LOGGER.info('##writing outcomes----')
 
     # Write the final output file
-    output_file = f"{args.output_prefix}_{args.year}.{args.output_format}"
-    if args.output_format == "parquet":
-        outcome_df.to_parquet(output_file, index=False)
-    elif args.output_format == "feather":
-        outcome_df.to_feather(output_file, index=False)
-    elif args.output_format == "csv":
-        outcome_df.to_csv(output_file, index=False)
-
+    output_file = f"{args.output_prefix}_{args.year}.parquet"
+    conn.execute(f"""
+        COPY (
+            SELECT
+                *
+            FROM outcome_df
+        ) TO '{output_file}'
+    """)
     LOGGER.info(f"Output file written to {output_file}")
 
     # Close connection
@@ -103,10 +117,6 @@ if __name__ == "__main__":
                        )
     parser.add_argument("--inpatient_prefix", 
                         default = "data/intermediate/.mbsf_medpar_denom_intermediate/inpatient"
-                       )
-    parser.add_argument("--output_format", 
-                        default="parquet", 
-                        choices=["parquet", "feather", "csv"]
                        )           
     parser.add_argument("--output_prefix", 
                          default = "data/intermediate/.mbsf_medpar_denom_intermediate/cause_type"
