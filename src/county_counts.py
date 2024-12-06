@@ -10,7 +10,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_csv):
+def get_county_counts(conn, denom_prefix, year, hosp_prefix, zcta2county_prefix):
     """
     SQL query to generate county-level enrollment counts, 
     mortality counts and hospitalization counts
@@ -25,11 +25,6 @@ def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_cs
         
         The query groups the data by `year` and `county` to provide the total enrollment, mortality and hospitalization counts.
     """
-    ## Read zip2county_xwalk
-    zip2county_xwalk = pd.read_csv(
-        zip2county_xwalk_csv, 
-        dtype = {'zip': str, 'county': str}
-    )
 
     ## Preparing query----
     with_clause_query = f"""
@@ -85,7 +80,7 @@ def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_cs
                     z.n_dead * zc.tot_ratio AS n_dead,
                     z.n_hosp * zc.tot_ratio AS n_hosp
                 FROM zip_counts z
-                INNER JOIN zip2county_xwalk zc
+                INNER JOIN '{zcta2county_prefix}_{year}' zc
                 ON 
                     z.zip = zc.zip AND
                     z.year = zc.year
@@ -104,7 +99,7 @@ def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_cs
         """
 
     elif year < 2010:
-        zip2county_xwalk_2010 = zip2county_xwalk[zip2county_xwalk['year'] == 2010]
+        year = 2010
 
         query = f"""
             {with_clause_query}
@@ -118,7 +113,7 @@ def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_cs
                     z.n_dead * zc.tot_ratio AS n_dead,
                     z.n_hosp * zc.tot_ratio AS n_hosp
                 FROM zip_counts z
-                INNER JOIN zip2county_xwalk_2010 zc
+                INNER JOIN '{zcta2county_prefix}_{year}' zc
                 ON 
                     z.zip = zc.zip
                 ORDER BY
@@ -166,16 +161,16 @@ if __name__ == "__main__":
                         type = int
                         )
     parser.add_argument("--denom_prefix",
-                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        default = "./data/output/mbsf_medpar_denom/denom"
                         )
     parser.add_argument("--hosp_prefix",
-                        default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations"
+                        default = "./data/output/mbsf_medpar_denom/inpatient"
                         )
     parser.add_argument("--output_prefix",
                         default = "./data/output/mbsf_medpar_denom/county_yearly/counts"
                         )
-    parser.add_argument("--zip2county_xwalk_csv",
-                        default = "./data/input/zip2county_master_xwalk/zip2county_master_xwalk_2010_2023_tot_ratio_one2few.csv"
+    parser.add_argument("--zcta2county_prefix",
+                        default = "./data/input/zcta2county/zcta2county__census__yearly__"
                         )
     args = parser.parse_args()
 
