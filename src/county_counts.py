@@ -75,9 +75,9 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                     z.year,
                     z.zcta,
                     zc.county,
-                    z.n_bene * zc.tot_ratio AS n_bene,
-                    z.n_dead * zc.tot_ratio AS n_dead,
-                    z.n_hosp * zc.tot_ratio AS n_hosp
+                    z.n_bene * (zc.pop_pct/100) AS n_bene,
+                    z.n_dead * (zc.pop_pct/100) AS n_dead,
+                    z.n_hosp * (zc.pop_pct/100) AS n_hosp
                 FROM zcta_counts z
                 INNER JOIN '{zcta2county_prefix}_{year}' zc
                 ON 
@@ -108,9 +108,9 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                     z.year,
                     z.zcta,
                     zc.county,
-                    z.n_bene * zc.tot_ratio AS n_bene,
-                    z.n_dead * zc.tot_ratio AS n_dead,
-                    z.n_hosp * zc.tot_ratio AS n_hosp
+                    z.n_bene * (zc.pop_pct/100) AS n_bene,
+                    z.n_dead * (zc.pop_pct/100) AS n_dead,
+                    z.n_hosp * (zc.pop_pct/100) AS n_hosp
                 FROM zcta_counts z
                 INNER JOIN '{zcta2county_prefix}_{year}' zc
                 ON 
