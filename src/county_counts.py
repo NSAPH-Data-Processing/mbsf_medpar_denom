@@ -10,7 +10,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_county_counts(conn, denom_prefix, year, hosp_prefix, zcta2county_prefix):
+def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
     """
     SQL query to generate county-level enrollment counts, 
     mortality counts and hospitalization counts
@@ -129,26 +129,35 @@ def get_county_counts(conn, denom_prefix, year, hosp_prefix, zcta2county_prefix)
             FROM county_counts
             GROUP BY year, county
         """
-        
-    LOGGER.info("query : \n" + query)
-    df = conn.execute(query).fetchdf()
-
-    return df 
+    return query
 
 def main(args) :
 
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    df = get_county_counts(conn, args.denom_prefix, args.year, args.hosp_prefix, args.zip2county_xwalk_csv)
-    LOGGER.info(f"counts shape : {df.shape}")
-    LOGGER.info(f"counts head : {df.head()}")
+    query = get_county_counts(args.denom_prefix, args.year, args.hosp_prefix, args.zip2county_prefix)
 
-    LOGGER.info('## Writing counts denom ----')
-    df = df.set_index(['year', 'county'])
-    df.reset_index(inplace=True)
+    conn.execute(f"""
+        CREATE TABLE county_yearly_counts AS
+        {query}
+    """)
+
+    county_yearly_counts = conn.table("county_yearly_counts")
+
+    LOGGER.info(f"""
+        county_yearly_counts rows: 
+        {county_yearly_counts.count("*").fetchone()}
+    """)
+    LOGGER.info(f"""
+        county_yearly_counts head: {county_yearly_counts.limit(5).fetchdf()}
+    """)
+
+    LOGGER.info('## Writing output ----')
+    #df = df.set_index(['year', 'county'])
+    #df.reset_index(inplace=True)
     output_file = f"{args.output_prefix}_{args.year}.parquet"
-    df.to_parquet(output_file, engine='pyarrow', index=False)
+    county_yearly_counts.write_parquet(output_file)
 
     LOGGER.info(f"## Output file written to {output_file}")
 
