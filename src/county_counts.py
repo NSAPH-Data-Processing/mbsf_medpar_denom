@@ -41,7 +41,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
             SELECT 
                 d.bene_id,
                 d.year,
-                d.zip,
+                d.zcta,
                 CASE 
                     WHEN yod == {year} THEN 1 
                     ELSE 0 
@@ -51,17 +51,17 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
             LEFT JOIN per_bene_hosp h
             ON d.bene_id = h.bene_id AND d.year = h.year
         ),
-        zip_counts AS (
+        zcta_counts AS (
             SELECT
                 d.year,
-                d.zip,
+                d.zcta,
                 COUNT(d.bene_id) AS n_bene,
                 SUM(d.dead) AS n_dead,
                 SUM(d.n_hosp) AS n_hosp
             FROM denom d
             GROUP BY 
                 d.year,
-                d.zip
+                d.zcta
         )
     """
 
@@ -73,19 +73,19 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
             county_counts AS (
                 SELECT
                     z.year,
-                    z.zip,
+                    z.zcta,
                     zc.county,
                     z.n_bene * zc.tot_ratio AS n_bene,
                     z.n_dead * zc.tot_ratio AS n_dead,
                     z.n_hosp * zc.tot_ratio AS n_hosp
-                FROM zip_counts z
+                FROM zcta_counts z
                 INNER JOIN '{zcta2county_prefix}_{year}' zc
                 ON 
-                    z.zip = zc.zip AND
+                    z.zcta = zc.zcta AND
                     z.year = zc.year
                 ORDER BY
                     z.year,
-                    z.zip
+                    z.zcta
             )
             SELECT 
                 year,
@@ -106,18 +106,18 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
             county_counts AS (
                 SELECT
                     z.year,
-                    z.zip,
+                    z.zcta,
                     zc.county,
                     z.n_bene * zc.tot_ratio AS n_bene,
                     z.n_dead * zc.tot_ratio AS n_dead,
                     z.n_hosp * zc.tot_ratio AS n_hosp
-                FROM zip_counts z
+                FROM zcta_counts z
                 INNER JOIN '{zcta2county_prefix}_{year}' zc
                 ON 
-                    z.zip = zc.zip
+                    z.zcta = zc.zcta
                 ORDER BY
                     z.year,
-                    z.zip
+                    z.zcta
             )
             SELECT 
                 year,
@@ -135,7 +135,7 @@ def main(args) :
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    query = get_county_counts(args.denom_prefix, args.year, args.hosp_prefix, args.zip2county_prefix)
+    query = get_county_counts(args.denom_prefix, args.year, args.hosp_prefix, args.zcta2county_prefix)
 
     conn.execute(f"""
         CREATE TABLE county_yearly_counts AS
