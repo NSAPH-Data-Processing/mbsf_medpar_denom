@@ -112,7 +112,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                     z.n_dead * (zc.pop_pct/100) AS n_dead,
                     z.n_hosp * (zc.pop_pct/100) AS n_hosp
                 FROM zcta_counts z
-                INNER JOIN '{zcta2county_prefix}_{year}' zc
+                INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
                 ON 
                     z.zcta = zc.zcta
                 ORDER BY
@@ -153,8 +153,6 @@ def main(args) :
     """)
 
     LOGGER.info('## Writing output ----')
-    #df = df.set_index(['year', 'county'])
-    #df.reset_index(inplace=True)
     output_file = f"{args.output_prefix}_{args.year}.parquet"
     county_yearly_counts.write_parquet(output_file)
 
@@ -169,16 +167,16 @@ if __name__ == "__main__":
                         type = int
                         )
     parser.add_argument("--denom_prefix",
-                        default = "./data/output/mbsf_medpar_denom/denom"
+                        default = "data/output/mbsf_medpar_denom/denom"
                         )
     parser.add_argument("--hosp_prefix",
-                        default = "./data/output/mbsf_medpar_denom/inpatient"
+                        default = "data/output/mbsf_medpar_denom/inpatient"
                         )
     parser.add_argument("--output_prefix",
-                        default = "./data/output/mbsf_medpar_denom/county_yearly/counts"
+                        default = "data/output/mbsf_medpar_denom/county_yearly/counts"
                         )
     parser.add_argument("--zcta2county_prefix",
-                        default = "./data/input/zcta2county/zcta2county__census__yearly__"
+                        default = "data/input/zcta2county/zcta2county__census__yearly_"
                         )
     args = parser.parse_args()
 
