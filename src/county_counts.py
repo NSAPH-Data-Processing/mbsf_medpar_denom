@@ -95,6 +95,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                 ROUND(SUM(n_hosp), 0) AS n_hosp
             FROM county_counts
             GROUP BY year, county
+            ORDER BY year, county
         """
 
     elif year < 2010:
@@ -127,6 +128,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                 ROUND(SUM(n_hosp), 0) AS n_hosp
             FROM county_counts
             GROUP BY year, county
+            ORDER BY year, county
         """
     return query
 
