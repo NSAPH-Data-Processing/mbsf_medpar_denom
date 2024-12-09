@@ -46,7 +46,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                     WHEN yod == {year} THEN 1 
                     ELSE 0 
                 END AS dead,
-                h.n_hosp
+                COALESCE(h.n_hosp, 0) AS n_hosp
             FROM '{denom_prefix}_{year}.parquet' d
             LEFT JOIN per_bene_hosp h
             ON d.bene_id = h.bene_id AND d.year = h.year
