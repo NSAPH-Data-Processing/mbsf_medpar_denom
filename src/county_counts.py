@@ -79,7 +79,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
                     z.n_dead * (zc.pop_pct/100) AS n_dead,
                     z.n_hosp * (zc.pop_pct/100) AS n_hosp
                 FROM zcta_counts z
-                INNER JOIN '{zcta2county_prefix}_{year}' zc
+                INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
                 ON 
                     z.zcta = zc.zcta AND
                     z.year = zc.year
