@@ -81,7 +81,7 @@ def main(args) :
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    query = get_county_counts(args.denom_prefix, args.year, args.hosp_prefix, args.zcta2county_prefix)
+    query = get_county_counts(args.denom_prefix, args.year, args.hosp_prefix, args.zcta_prefix, args.zcta2county_prefix)
 
     conn.execute(f"""
         CREATE TABLE county_yearly_counts AS
