@@ -118,6 +118,9 @@ if __name__ == "__main__":
     parser.add_argument("--hosp_prefix",
                         default = "data/output/mbsf_medpar_denom/inpatient"
                         )
+    parser.add_argument("--zcta_prefix",
+                        default = "data/output/mbsf_medpar_denom/zcta_yearly/counts"
+                        )
     parser.add_argument("--output_prefix",
                         default = "data/output/mbsf_medpar_denom/county_yearly/counts"
                         )
