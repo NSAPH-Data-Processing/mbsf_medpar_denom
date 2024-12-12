@@ -17,8 +17,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
 
     query : str
         A SQL query that aggregates the following:
-        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `county`, and
-          `state`.
+        - Counts of unique beneficiaries (`n_bene`) stratified by `year` and `county`.
         - Sum of deceased beneficiaries (`n_dead`) for the specified year.
         - Sum of hospitalizations (`n_hosp`) using the hospitalization data for the specified year.
         
