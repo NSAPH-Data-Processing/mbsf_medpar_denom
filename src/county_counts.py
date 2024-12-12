@@ -25,56 +25,27 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta_prefix, zcta2county_
     """
 
     ## Preparing query----
-    with_clause_query = f"""
-        WITH per_bene_hosp AS (
-            SELECT 
-                bene_id,
-                year,
-                COUNT(bene_id) AS n_hosp
-            FROM '{hosp_prefix}_{year}.parquet'
-            GROUP BY 
-                bene_id, 
-                year
-        ),
-        denom AS (
-            SELECT 
-                d.bene_id,
-                d.year,
-                d.zcta,
-                CASE 
-                    WHEN yod == {year} THEN 1 
-                    ELSE 0 
-                END AS dead,
-                COALESCE(h.n_hosp, 0) AS n_hosp
-            FROM '{denom_prefix}_{year}.parquet' d
-            LEFT JOIN per_bene_hosp h
-            ON d.bene_id = h.bene_id AND d.year = h.year
-        ),
-        zcta_counts AS (
-            SELECT
-                d.year,
-                d.zcta,
-                COUNT(d.bene_id) AS n_bene,
-                SUM(d.dead) AS n_dead,
-                SUM(d.n_hosp) AS n_hosp
-            FROM denom d
-            GROUP BY 
-                d.year,
-                d.zcta
-        )
-    """
+    conn = duckdb.connect()
+    schema_info = conn.execute(f"DESCRIBE SELECT * FROM '{zcta_prefix}_{year}.parquet'").fetchall()
+    cols = [row[0] for row in schema_info]
+
+    aggregations = [
+        f"SUM(z.{col} * (zc.pop_pct / 100)) AS {col}"
+        for col in cols if col not in ["zcta", "year"]
+        ]
+
+    aggregations_str = ",\n        ".join(aggregations)
 
     query = f"""
-        {with_clause_query}
-        ,
+        WITH zcta_counts AS ( 
+            SELECT *
+            FROM '{zcta_prefix}_{year}.parquet'
+        ),
         county_counts AS (
             SELECT
-                z.year,
-                z.zcta,
+                zc.year,
                 zc.county,
-                z.n_bene * (zc.pop_pct/100) AS n_bene,
-                z.n_dead * (zc.pop_pct/100) AS n_dead,
-                z.n_hosp * (zc.pop_pct/100) AS n_hosp
+                {aggregations_str}
             FROM zcta_counts z
             INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
             ON 
