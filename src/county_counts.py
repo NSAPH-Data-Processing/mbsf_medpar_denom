@@ -64,71 +64,36 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
         )
     """
 
-    if year >= 2010:
-
-        query = f"""
-            {with_clause_query}
-            ,
-            county_counts AS (
-                SELECT
-                    z.year,
-                    z.zcta,
-                    zc.county,
-                    z.n_bene * (zc.pop_pct/100) AS n_bene,
-                    z.n_dead * (zc.pop_pct/100) AS n_dead,
-                    z.n_hosp * (zc.pop_pct/100) AS n_hosp
-                FROM zcta_counts z
-                INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
-                ON 
-                    z.zcta = zc.zcta AND
-                    z.year = zc.year
-                ORDER BY
-                    z.year,
-                    z.zcta
-            )
-            SELECT 
-                year,
-                county,
-                ROUND(SUM(n_bene), 0) AS n_bene,
-                ROUND(SUM(n_dead), 0) AS n_dead,
-                ROUND(SUM(n_hosp), 0) AS n_hosp
-            FROM county_counts
-            GROUP BY year, county
-            ORDER BY year, county
-        """
-
-    elif year < 2010:
-        year = 2010
-
-        query = f"""
-            {with_clause_query}
-            ,
-            county_counts AS (
-                SELECT
-                    z.year,
-                    z.zcta,
-                    zc.county,
-                    z.n_bene * (zc.pop_pct/100) AS n_bene,
-                    z.n_dead * (zc.pop_pct/100) AS n_dead,
-                    z.n_hosp * (zc.pop_pct/100) AS n_hosp
-                FROM zcta_counts z
-                INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
-                ON 
-                    z.zcta = zc.zcta
-                ORDER BY
-                    z.year,
-                    z.zcta
-            )
-            SELECT 
-                year,
-                county,
-                ROUND(SUM(n_bene), 0) AS n_bene,
-                ROUND(SUM(n_dead), 0) AS n_dead,
-                ROUND(SUM(n_hosp), 0) AS n_hosp
-            FROM county_counts
-            GROUP BY year, county
-            ORDER BY year, county
-        """
+    query = f"""
+        {with_clause_query}
+        ,
+        county_counts AS (
+            SELECT
+                z.year,
+                z.zcta,
+                zc.county,
+                z.n_bene * (zc.pop_pct/100) AS n_bene,
+                z.n_dead * (zc.pop_pct/100) AS n_dead,
+                z.n_hosp * (zc.pop_pct/100) AS n_hosp
+            FROM zcta_counts z
+            INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
+            ON 
+                z.zcta = zc.zcta AND
+                z.year = zc.year
+            ORDER BY
+                z.year,
+                z.zcta
+        )
+        SELECT 
+            year,
+            county,
+            ROUND(SUM(n_bene), 0) AS n_bene,
+            ROUND(SUM(n_dead), 0) AS n_dead,
+            ROUND(SUM(n_hosp), 0) AS n_hosp
+        FROM county_counts
+        GROUP BY year, county
+        ORDER BY year, county
+    """
     return query
 
 def main(args) :
