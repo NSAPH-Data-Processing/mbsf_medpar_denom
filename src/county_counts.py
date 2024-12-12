@@ -47,23 +47,32 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta_prefix, zcta2county_
                 zc.county,
                 {aggregations_str}
             FROM zcta_counts z
-            INNER JOIN '{zcta2county_prefix}_{year}.parquet' zc
-            ON 
-                z.zcta = zc.zcta AND
-                z.year = zc.year
-            ORDER BY
-                z.year,
-                z.zcta
+            FULL OUTER JOIN '{zcta2county_prefix}_{year}.parquet' zc
+            ON z.zcta = zc.zcta
+            GROUP BY zc.county
         )
         SELECT 
-            year,
-            county,
-            ROUND(SUM(n_bene), 0) AS n_bene,
-            ROUND(SUM(n_dead), 0) AS n_dead,
-            ROUND(SUM(n_hosp), 0) AS n_hosp
-        FROM county_counts
-        GROUP BY year, county
-        ORDER BY year, county
+            c.year,
+            c.county,
+            COALESCE(ROUND(c.n_bene, 0),0) AS n_bene,
+            COALESCE(ROUND(c.n_dead, 0),0) AS n_dead,
+            c.female_pct,
+            c.dual_pct,
+            c.mean_age,
+            c.age_65_75_pct,
+            c.age_76_85_pct,
+            c.age_86_95_pct,
+            c.age_96_100_pct,
+            c.race_white_pct,
+            c.race_black_pct,
+            c.race_hispanic_pct,
+            c.race_asian_pct,
+            COALESCE(ROUND(c.n_hosp, 0),0) AS n_hosp,
+            c.hosp_rate,
+            c.death_rate
+        FROM county_counts c
+        ORDER BY c.year, c.county
+        ;
     """
     return query
 
