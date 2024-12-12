@@ -9,7 +9,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_county_counts(denom_prefix, year, hosp_prefix, zcta2county_prefix):
+def get_county_counts(denom_prefix, year, hosp_prefix, zcta_prefix, zcta2county_prefix):
     """
     SQL query to generate county-level enrollment counts, 
     mortality counts and hospitalization counts
