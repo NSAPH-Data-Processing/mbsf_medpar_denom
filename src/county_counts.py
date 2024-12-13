@@ -49,7 +49,7 @@ def get_county_counts(denom_prefix, year, hosp_prefix, zcta_prefix, zcta2county_
             FROM zcta_counts z
             FULL OUTER JOIN '{zcta2county_prefix}_{year}.parquet' zc
             ON z.zcta = zc.zcta
-            GROUP BY zc.county
+            GROUP BY zc.year, zc.county
         )
         SELECT 
             c.year,
