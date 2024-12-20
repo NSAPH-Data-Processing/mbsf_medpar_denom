@@ -1,5 +1,4 @@
-import duckdb 
-import pandas as pd
+import duckdb
 import argparse
 import logging 
 
@@ -10,7 +9,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
-def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_csv):
+def get_county_counts(denom_prefix, year, hosp_prefix, zcta_prefix, zcta2county_prefix):
     """
     SQL query to generate county-level enrollment counts, 
     mortality counts and hospitalization counts
@@ -18,142 +17,90 @@ def get_county_counts(conn, denom_prefix, year, hosp_prefix, zip2county_xwalk_cs
 
     query : str
         A SQL query that aggregates the following:
-        - Counts of unique beneficiaries (`n_bene`) stratified by `year`, `county`, and
-          `state`.
+        - Counts of unique beneficiaries (`n_bene`) stratified by `year` and `county`.
         - Sum of deceased beneficiaries (`n_dead`) for the specified year.
         - Sum of hospitalizations (`n_hosp`) using the hospitalization data for the specified year.
         
         The query groups the data by `year` and `county` to provide the total enrollment, mortality and hospitalization counts.
     """
-    ## Read zip2county_xwalk
-    zip2county_xwalk = pd.read_csv(
-        zip2county_xwalk_csv, 
-        dtype = {'zip': str, 'county': str}
-    )
 
     ## Preparing query----
-    with_clause_query = f"""
-        WITH per_bene_hosp AS (
-            SELECT 
-                bene_id,
-                year,
-                COUNT(bene_id) AS n_hosp
-            FROM '{hosp_prefix}_{year}.parquet'
-            GROUP BY 
-                bene_id, 
-                year
+    conn = duckdb.connect()
+    schema_info = conn.execute(f"DESCRIBE SELECT * FROM '{zcta_prefix}_{year}.parquet'").fetchall()
+    cols = [row[0] for row in schema_info]
+
+    aggregations = [
+        f"SUM(z.{col} * (zc.pop_pct / 100)) AS {col}"
+        for col in cols if col not in ["zcta", "year"]
+        ]
+
+    aggregations_str = ",\n        ".join(aggregations)
+
+    query = f"""
+        WITH zcta_counts AS ( 
+            SELECT *
+            FROM '{zcta_prefix}_{year}.parquet'
         ),
-        denom AS (
-            SELECT 
-                d.bene_id,
-                d.year,
-                d.zip,
-                CASE 
-                    WHEN yod == {year} THEN 1 
-                    ELSE 0 
-                END AS dead,
-                h.n_hosp
-            FROM '{denom_prefix}_{year}.parquet' d
-            LEFT JOIN per_bene_hosp h
-            ON d.bene_id = h.bene_id AND d.year = h.year
-        ),
-        zip_counts AS (
+        county_counts AS (
             SELECT
-                d.year,
-                d.zip,
-                COUNT(d.bene_id) AS n_bene,
-                SUM(d.dead) AS n_dead,
-                SUM(d.n_hosp) AS n_hosp
-            FROM denom d
-            GROUP BY 
-                d.year,
-                d.zip
+                zc.year,
+                zc.county,
+                {aggregations_str}
+            FROM zcta_counts z
+            FULL OUTER JOIN '{zcta2county_prefix}_{year}.parquet' zc
+            ON z.zcta = zc.zcta
+            GROUP BY zc.year, zc.county
         )
+        SELECT 
+            c.year,
+            c.county,
+            COALESCE(ROUND(c.n_bene, 0),0) AS n_bene,
+            COALESCE(ROUND(c.n_dead, 0),0) AS n_dead,
+            c.female_pct,
+            c.dual_pct,
+            c.mean_age,
+            c.age_65_75_pct,
+            c.age_76_85_pct,
+            c.age_86_95_pct,
+            c.age_96_100_pct,
+            c.race_white_pct,
+            c.race_black_pct,
+            c.race_hispanic_pct,
+            c.race_asian_pct,
+            COALESCE(ROUND(c.n_hosp, 0),0) AS n_hosp,
+            c.hosp_rate,
+            c.death_rate
+        FROM county_counts c
+        ORDER BY c.year, c.county
+        ;
     """
-
-    if year >= 2010:
-
-        query = f"""
-            {with_clause_query}
-            ,
-            county_counts AS (
-                SELECT
-                    z.year,
-                    z.zip,
-                    zc.county,
-                    z.n_bene * zc.tot_ratio AS n_bene,
-                    z.n_dead * zc.tot_ratio AS n_dead,
-                    z.n_hosp * zc.tot_ratio AS n_hosp
-                FROM zip_counts z
-                INNER JOIN zip2county_xwalk zc
-                ON 
-                    z.zip = zc.zip AND
-                    z.year = zc.year
-                ORDER BY
-                    z.year,
-                    z.zip
-            )
-            SELECT 
-                year,
-                county,
-                ROUND(SUM(n_bene), 0) AS n_bene,
-                ROUND(SUM(n_dead), 0) AS n_dead,
-                ROUND(SUM(n_hosp), 0) AS n_hosp
-            FROM county_counts
-            GROUP BY year, county
-        """
-
-    elif year < 2010:
-        zip2county_xwalk_2010 = zip2county_xwalk[zip2county_xwalk['year'] == 2010]
-
-        query = f"""
-            {with_clause_query}
-            ,
-            county_counts AS (
-                SELECT
-                    z.year,
-                    z.zip,
-                    zc.county,
-                    z.n_bene * zc.tot_ratio AS n_bene,
-                    z.n_dead * zc.tot_ratio AS n_dead,
-                    z.n_hosp * zc.tot_ratio AS n_hosp
-                FROM zip_counts z
-                INNER JOIN zip2county_xwalk_2010 zc
-                ON 
-                    z.zip = zc.zip
-                ORDER BY
-                    z.year,
-                    z.zip
-            )
-            SELECT 
-                year,
-                county,
-                ROUND(SUM(n_bene), 0) AS n_bene,
-                ROUND(SUM(n_dead), 0) AS n_dead,
-                ROUND(SUM(n_hosp), 0) AS n_hosp
-            FROM county_counts
-            GROUP BY year, county
-        """
-        
-    LOGGER.info("query : \n" + query)
-    df = conn.execute(query).fetchdf()
-
-    return df 
+    return query
 
 def main(args) :
 
     conn = duckdb.connect()
 
     LOGGER.info("## Preparing counts ----")
-    df = get_county_counts(conn, args.denom_prefix, args.year, args.hosp_prefix, args.zip2county_xwalk_csv)
-    LOGGER.info(f"counts shape : {df.shape}")
-    LOGGER.info(f"counts head : {df.head()}")
+    query = get_county_counts(args.denom_prefix, args.year, args.hosp_prefix, args.zcta_prefix, args.zcta2county_prefix)
 
-    LOGGER.info('## Writing counts denom ----')
-    df = df.set_index(['year', 'county'])
-    df.reset_index(inplace=True)
+    conn.execute(f"""
+        CREATE TABLE county_yearly_counts AS
+        {query}
+    """)
+
+    county_yearly_counts = conn.table("county_yearly_counts")
+
+    LOGGER.info(f"""
+        county_yearly_counts rows: 
+        {county_yearly_counts.count("*").fetchone()}
+    """)
+    LOGGER.info(f"""
+        county_yearly_counts head: {county_yearly_counts.limit(5).fetchdf()}
+    """)
+
+    LOGGER.info('## Writing output ----')
     output_file = f"{args.output_prefix}_{args.year}.parquet"
-    df.to_parquet(output_file, engine='pyarrow', index=False)
+    county_yearly_counts.write_parquet(output_file)
 
     LOGGER.info(f"## Output file written to {output_file}")
 
@@ -166,16 +113,19 @@ if __name__ == "__main__":
                         type = int
                         )
     parser.add_argument("--denom_prefix",
-                        default = "./data/output/mbsf_medpar_denom/mbsf_medpar_denom"
+                        default = "data/output/mbsf_medpar_denom/denom"
                         )
     parser.add_argument("--hosp_prefix",
-                        default = "./data/output/mbsf_medpar_denom/medpar_hospitalizations"
+                        default = "data/output/mbsf_medpar_denom/inpatient"
+                        )
+    parser.add_argument("--zcta_prefix",
+                        default = "data/output/mbsf_medpar_denom/zcta_yearly/counts"
                         )
     parser.add_argument("--output_prefix",
-                        default = "./data/output/mbsf_medpar_denom/county_yearly/counts"
+                        default = "data/output/mbsf_medpar_denom/county_yearly/counts"
                         )
-    parser.add_argument("--zip2county_xwalk_csv",
-                        default = "./data/input/zip2county_master_xwalk/zip2county_master_xwalk_2010_2023_tot_ratio_one2few.csv"
+    parser.add_argument("--zcta2county_prefix",
+                        default = "data/input/zcta2county/zcta2county__census__yearly_"
                         )
     args = parser.parse_args()
 
