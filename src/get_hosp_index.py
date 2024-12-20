@@ -41,12 +41,17 @@ def main(args):
             COPY (
                 SELECT
                     a.*,
-                    ai.admission_index
+                    ai.admission_index,
+                    ct.non_external_all,
+                    ct.primary_diag,
+                    ct.non_external_primary
                 FROM '{args.inpatient_prefix}_*.parquet' as a
                 JOIN admission_index AS ai
                 ON a.adm_id = ai.adm_id
+                JOIN '{args.cause_type_prefix}_*.parquet' AS ct
+                ON a.adm_id = ct.adm_id
                 WHERE 
-                    year = {year}
+                    a.year = {year}
                 ORDER BY
                     a.bene_id,
                     ai.admission_index
@@ -59,9 +64,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--inpatient_prefix", 
                         default = "data/intermediate/.mbsf_medpar_denom_intermediate/inpatient"
-                       )           
+                        )
+    parser.add_argument("--cause_type_prefix", 
+                        default = "data/intermediate/.mbsf_medpar_denom_intermediate/cause_type"
+                       )   
     parser.add_argument("--output_prefix", 
-                    default = "./data/output/mbsf_medpar_denom/inpatient"
+                    default = "data/output/mbsf_medpar_denom/inpatient"
                        )
     args = parser.parse_args()
     
