@@ -1,0 +1,24 @@
+name: medpar_denom
+
+dirs:
+  input:
+    mbsf_mortality_denom: null
+    medicare: 
+      admissions: null
+      admission_2006: null
+    normalization: null
+    geoboundaries: null
+    bene_xwalk: null
+    
+  intermediate:
+    inpatient: null
+    
+  output:
+    denom: null
+    inpatient: null
+    zcta:
+      yearly: null 
+      daily: null
+    county:
+      yearly: null
+      daily: null

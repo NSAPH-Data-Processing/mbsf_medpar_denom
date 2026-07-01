@@ -1,0 +1,20 @@
+defaults:
+  - _self_
+  - datapaths: medpar_denom
+  # - snakemake
+
+run:
+  year_start: 2000
+  year_end: 2021
+  temporal_frequency: [yearly, daily]   
+  geoboundaries: [county, zcta]         
+  year: null                            
+  output_file: null
+
+verbose: false
+
+hydra:
+  run:
+    dir: logs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}
+  job:
+    chdir: false

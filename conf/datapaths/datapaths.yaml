@@ -1,0 +1,25 @@
+# General data paths structure  
+# If files are stored within the local copy of the repository, then use null
+# If stored elsewhere, use absolute or relative path (can also use symbolic links)
+
+name: null
+
+dirs:
+  input:
+    normalization : null
+    mbsf_mortality_denom: null
+    geoboundaries: null  # Geographic boundary files
+    bene_xwalk: null  # Auxiliary bene crosswalk files
+
+  intermediate:
+    inpatient: null
+    
+  output:
+    denom: null
+    inpatient: null
+    zcta:
+      yearly: null 
+      daily: null
+    county:
+      yearly: null
+      daily: null
