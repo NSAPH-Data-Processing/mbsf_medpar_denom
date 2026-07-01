@@ -1,0 +1,4 @@
+run:
+  year: [2020, 2021]
+  geoboundaries: [zcta,county]
+  temporal_frequency: [daily]
